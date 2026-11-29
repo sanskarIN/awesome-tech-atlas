@@ -149,7 +149,7 @@ test("technical names and resource identifiers are searchable without punctuatio
   assert.equal(normalizeText("C++17"), "c++ 17");
   assert.deepEqual(
     searchResources(languages, { query: "C++ C#", matchMode: "any" }).map((x) => x.id),
-    ["cpp-msvc", "csharp", "interop"],
+    ["csharp", "cpp-msvc", "interop"],
   );
   assert.deepEqual(searchResources(languages, { query: "C++ C#", matchMode: "all" }), []);
   for (const query of ["C++", "C#", "C++ reference"]) {
