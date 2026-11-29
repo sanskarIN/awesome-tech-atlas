@@ -127,10 +127,10 @@ def run_checks(browser_name: str = "chromium") -> None:
             expect(page.locator("#cards article")).to_have_count(total)
             passed.append("search, category/kind filters, clear and result counts")
 
-            page.goto(base + "/site/?q=C%2B%2B%20C%23&match=any")
+            page.goto(base + "/site/?q=C%2B%2B%20rust&match=any")
             expect(page.locator("#match-mode")).to_have_value("any")
             expect(page.locator('[data-compare-id="cpp-msvc"]')).to_be_visible()
-            expect(page.locator('[data-compare-id="csharp"]')).to_be_visible()
+            expect(page.locator('[data-compare-id="rust"]')).to_be_visible()
             assert "match=any" in page.url
             page.locator("#match-mode").select_option("all")
             expect(page.locator("#match-mode")).to_have_value("all")
