@@ -27,6 +27,7 @@ const CATEGORIES = {
 };
 
 const queryInput = document.querySelector("#query");
+const matchModeInput = document.querySelector("#match-mode");
 const categoryInput = document.querySelector("#category");
 const kindInput = document.querySelector("#kind");
 const clearButton = document.querySelector("#clear-filters");
@@ -312,6 +313,7 @@ function currentFilters() {
     query: queryInput.value.slice(0, 120),
     category: categoryInput.value,
     kind: kindInput.value,
+    matchMode: matchModeInput.value,
   };
 }
 
@@ -325,7 +327,7 @@ function render(updateUrl = true) {
   empty.hidden = matched.length !== 0;
   status.textContent = "Showing " + matched.length + " of " + entries.length
     + " curated resources.";
-  clearButton.disabled = !(filters.query || filters.category || filters.kind);
+  clearButton.disabled = !(filters.query || filters.category || filters.kind || filters.matchMode === "any");
   exportButton.disabled = matched.length === 0;
   updateComparisonControls();
   renderComparison();
@@ -337,6 +339,7 @@ function restoreFromUrl() {
   const filters = parseFilters(window.location.search);
   selectedIds = parseComparison(window.location.search, entries);
   queryInput.value = filters.query;
+  matchModeInput.value = filters.matchMode;
   categoryInput.value = [...categoryInput.options].some((opt) => opt.value === filters.category)
     ? filters.category : "";
   kindInput.value = [...kindInput.options].some((opt) => opt.value === filters.kind)
@@ -373,8 +376,9 @@ async function initialize() {
     populateSelect(categoryInput, countBy(entries, "category"), labelFor);
     populateSelect(kindInput, countBy(entries, "kind"), (value) => value.replaceAll("-", " "));
 
-    for (const control of [queryInput, categoryInput, kindInput]) control.disabled = false;
+    for (const control of [queryInput, matchModeInput, categoryInput, kindInput]) control.disabled = false;
     queryInput.addEventListener("input", () => render());
+    matchModeInput.addEventListener("change", () => render());
     categoryInput.addEventListener("change", () => render());
     kindInput.addEventListener("change", () => render());
     clearComparison.addEventListener("click", () => {
@@ -386,6 +390,7 @@ async function initialize() {
     });
     clearButton.addEventListener("click", () => {
       queryInput.value = "";
+      matchModeInput.value = "all";
       categoryInput.value = "";
       kindInput.value = "";
       render();
