@@ -69,6 +69,34 @@ class AtlasExplorerTests(unittest.TestCase):
         self.assertEqual(atlas.search_records(entries, "python absent"), [])
         self.assertEqual(len(atlas.search_records(entries, "", limit=2)), 2)
 
+    def test_any_word_search_and_cli_json_are_consistent(self):
+        entries = [record("py", "Python"), record("rs", "Rust"),
+                   record("no", "React interfaces")]
+        self.assertEqual(atlas.search_records(entries, "python rust"), [])
+        self.assertEqual(
+            [item["id"] for item in atlas.search_records(
+                entries, "python rust", match_mode="any"
+            )],
+            ["py", "rs"],
+        )
+        self.assertEqual(
+            atlas.search_records(entries, match_mode="any"),
+            atlas.search_records(entries),
+        )
+        self.assertEqual(atlas.search_records(entries, "missing", match_mode="any"), [])
+        with self.assertRaises(ValueError):
+            atlas.search_records(entries, "python", match_mode="incorrect")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            path.write_text(json.dumps(entries), encoding="utf-8")
+            output = StringIO()
+            with contextlib.redirect_stdout(output):
+                result = atlas.main(["--catalog", str(path), "search",
+                                     "python rust", "--match", "any", "--json"])
+            self.assertEqual(result, 0)
+            self.assertEqual([item["id"] for item in json.loads(output.getvalue())],
+                             ["py", "rs"])
+
     def test_filters_are_exact_and_case_sensitive_slugs(self):
         entries = [record("a", "Python"), record("b", "Rust")]
         entries[1]["category"] = "systems-programming"
