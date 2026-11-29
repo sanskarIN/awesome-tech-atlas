@@ -34,6 +34,18 @@ test("search supports multi-token AND semantics and title ranking", () => {
   assert.deepEqual(searchResources(records, { query: "programming" }).map((x) => x.id), ["rust", "python"]);
 });
 
+test("any-word search keeps default matching, ranking, filtering and empty query behavior", () => {
+  assert.deepEqual(searchResources(records, { query: "Rust Python" }), []);
+  assert.deepEqual(searchResources(records, { query: "Rust Python", matchMode: "any" })
+    .map((x) => x.id), ["python", "rust"]);
+  assert.deepEqual(searchResources(records, { query: "Rust Python", matchMode: "any",
+    category: "web-development" }), []);
+  assert.deepEqual(searchResources(records, { matchMode: "any" }).map((x) => x.id),
+    searchResources(records).map((x) => x.id));
+  assert.deepEqual(searchResources(records, { query: "missing", matchMode: "any" }), []);
+  assert.deepEqual(searchResources(records, { query: "Rust Python", matchMode: "invalid" }), []);
+});
+
 test("category and kind filters combine with search", () => {
   assert.deepEqual(
     searchResources(records, { category: "programming-languages", kind: "official-guide" })
@@ -44,10 +56,15 @@ test("category and kind filters combine with search", () => {
 });
 
 test("URL filter state is round-trippable and omits defaults", () => {
-  const filters = { query: "rust ownership", category: "programming-languages", kind: "" };
+  const filters = { query: "rust ownership", category: "programming-languages", kind: "", matchMode: "all" };
   assert.deepEqual(parseFilters(filtersToQuery(filters)), filters);
   assert.equal(filtersToQuery({ query: "", category: "", kind: "" }), "");
   assert.equal(parseFilters("?q=" + "x".repeat(140)).query.length, 120);
+  const any = { query: "C++ Rust", matchMode: "any" };
+  assert.equal(parseFilters(filtersToQuery(any)).matchMode, "any");
+  assert.match(filtersToQuery(any), /match=any/);
+  assert.equal(parseFilters("?match=invalid").matchMode, "all");
+  assert.equal(filtersToQuery({ matchMode: "all" }), "");
 });
 
 test("counts are deterministic and grouped", () => {
@@ -101,7 +118,7 @@ test("comparison IDs are deduplicated, validated against the catalog and capped 
 });
 
 test("comparison share links round-trip with filters without changing search semantics", () => {
-  const filters = { query: "guide", category: "programming-languages", kind: "" };
+  const filters = { query: "guide", category: "programming-languages", kind: "", matchMode: "all" };
   const url = filtersToQuery(filters, ["rust", "python", "rust", "react", "invalid/id"]);
   assert.deepEqual(parseFilters(url), filters);
   assert.deepEqual(parseComparison(url, records), ["rust", "python", "react"]);
@@ -130,6 +147,11 @@ test("technical names and resource identifiers are searchable without punctuatio
   }
   assert.equal(normalizeText("C++ / C# / C"), "c++ c# c");
   assert.equal(normalizeText("C++17"), "c++ 17");
+  assert.deepEqual(
+    searchResources(languages, { query: "C++ C#", matchMode: "any" }).map((x) => x.id),
+    ["csharp", "cpp-msvc", "interop"],
+  );
+  assert.deepEqual(searchResources(languages, { query: "C++ C#", matchMode: "all" }), []);
   for (const query of ["C++", "C#", "C++ reference"]) {
     assert.equal(parseFilters(filtersToQuery({ query })).query, query);
   }

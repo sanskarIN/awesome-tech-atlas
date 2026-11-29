@@ -39,6 +39,7 @@ function pythonCsv(filters, source = records) {
       ...prefix, "scripts/atlas.py", "--catalog", catalogPath, "search", filters.query || "",
       ...(filters.category ? ["--category", filters.category] : []),
       ...(filters.kind ? ["--kind", filters.kind] : []),
+      ...(filters.matchMode === "any" ? ["--match", "any"] : []),
       "--limit", String(Math.max(1, source.length)), "--csv",
     ];
     const result = spawnSync(program, args, { cwd: ROOT, encoding: "utf8" });
@@ -54,6 +55,9 @@ test("Python CLI and browser CSV are byte-for-byte aligned for full and filtered
   for (const filters of [
     { query: "" },
     { query: "guide" },
+    { query: "Alpha Beta", matchMode: "any" },
+    { query: "Alpha Beta", matchMode: "all" },
+    { query: "missing", matchMode: "any" },
     { query: "missing" },
     { query: "", category: "programming-languages" },
     { query: "", category: "web-development" },
@@ -78,6 +82,9 @@ test("real catalog search and CSV order agree for technical queries and filters"
     { query: "C" },
     { query: "C++" },
     { query: "C#" },
+    { query: "C++ C#", matchMode: "any" },
+    { query: "Rust Python", matchMode: "any" },
+    { query: "rust python", matchMode: "all" },
     { query: "cpp-msvc" },
     { query: "machine learning" },
     { query: "java", category: "programming-languages" },

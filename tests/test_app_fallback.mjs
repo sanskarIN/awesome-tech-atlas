@@ -13,6 +13,7 @@ test("unavailable catalog reveals a useful local Markdown fallback", async () =>
   let cardsCleared = false;
   const controls = {
     "#query": { disabled: true },
+    "#match-mode": { disabled: true },
     "#category": { disabled: true },
     "#kind": { disabled: true },
     "#clear-filters": { disabled: true },

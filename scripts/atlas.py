@@ -73,8 +73,11 @@ def search_records(
     category: str = "",
     kind: str = "",
     limit: int | None = None,
+    match_mode: str = "all",
 ) -> list[dict[str, str]]:
-    """AND-match query terms; rank name matches above summaries and categories."""
+    """Match all terms by default, or any term, with weighted field ranking."""
+    if match_mode not in {"all", "any"}:
+        raise ValueError("match_mode must be 'all' or 'any'")
     tokens = normalize_text(query).split()
     weights = (
         ("name", 8),
@@ -91,13 +94,17 @@ def search_records(
         if kind and entry["kind"] != kind:
             continue
         fields = [(normalize_text(entry[field]), weight) for field, weight in weights]
-        if not all(any(matches_token(token, text) for text, _ in fields) for token in tokens):
-            continue
-        score = sum(
+        token_scores = [
             max((weight for text, weight in fields if matches_token(token, text)), default=0)
             for token in tokens
-        )
-        scored.append((score, entry))
+        ]
+        # Empty queries return the full filtered catalog in either mode.
+        if tokens and (
+            (match_mode == "all" and 0 in token_scores)
+            or (match_mode == "any" and not any(token_scores))
+        ):
+            continue
+        scored.append((sum(token_scores), entry))
     scored.sort(key=lambda item: (-item[0], item[1]["name"].lower(), item[1]["id"]))
     results = [entry for _, entry in scored]
     return results[:limit] if limit is not None else results
@@ -241,7 +248,9 @@ def make_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     search = commands.add_parser("search", help="Search titles, resource IDs, topics, summaries and kinds")
-    search.add_argument("query", nargs="?", default="", help="Words to match (AND semantics)")
+    search.add_argument("query", nargs="?", default="", help="Words to match")
+    search.add_argument("--match", choices=("all", "any"), default="all",
+                        help="Match all words (default) or any search word")
     search.add_argument("--category", default="", help="Exact category slug")
     search.add_argument("--kind", default="", help="Exact resource kind")
     search.add_argument("--limit", type=positive_integer, default=30)
@@ -317,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.command == "search":
-        output = search_records(catalog, args.query, args.category, args.kind, args.limit)
+        output = search_records(catalog, args.query, args.category, args.kind, args.limit, args.match)
         if args.json:
             print(json.dumps(output, ensure_ascii=False, indent=2))
         elif args.csv:

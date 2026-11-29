@@ -41,6 +41,7 @@ export function searchResources(records, filters = {}) {
   const query = String(filters.query ?? "");
   const category = String(filters.category ?? "");
   const kind = String(filters.kind ?? "");
+  const matchMode = filters.matchMode === "any" ? "any" : "all";
   const tokens = normalizeText(query).split(" ").filter(Boolean);
   const matches = [];
 
@@ -48,13 +49,14 @@ export function searchResources(records, filters = {}) {
     if (category && entry.category !== category) continue;
     if (kind && entry.kind !== kind) continue;
     const fields = FIELD_WEIGHTS.map(([key, weight]) => [normalizeText(entry[key]), weight]);
-    if (!tokens.every((token) => fields.some(([text]) => matchesToken(token, text)))) continue;
-    const score = tokens.reduce(
-      (sum, token) => sum + Math.max(0, ...fields
-        .filter(([text]) => matchesToken(token, text))
-        .map(([, weight]) => weight)),
-      0,
-    );
+    const tokenScores = tokens.map((token) => Math.max(0, ...fields
+      .filter(([text]) => matchesToken(token, text))
+      .map(([, weight]) => weight)));
+    // Empty queries return all filtered entries in either mode.
+    if (tokens.length && (matchMode === "any"
+      ? !tokenScores.some((score) => score > 0)
+      : tokenScores.some((score) => score === 0))) continue;
+    const score = tokenScores.reduce((sum, weight) => sum + weight, 0);
     matches.push({ entry, score });
   }
 
@@ -70,6 +72,7 @@ export function parseFilters(search) {
     query: (params.get("q") ?? "").slice(0, 120),
     category: (params.get("category") ?? "").slice(0, 80),
     kind: (params.get("kind") ?? "").slice(0, 80),
+    matchMode: params.get("match") === "any" ? "any" : "all",
   };
 }
 
@@ -78,6 +81,7 @@ export function filtersToQuery(filters, comparisonIds = []) {
   if (filters.query?.trim()) params.set("q", filters.query.trim());
   if (filters.category) params.set("category", filters.category);
   if (filters.kind) params.set("kind", filters.kind);
+  if (filters.matchMode === "any") params.set("match", "any");
   const selection = [...new Set(comparisonIds)]
     .filter((id) => typeof id === "string" && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id))
     .slice(0, 3);

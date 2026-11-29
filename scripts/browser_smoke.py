@@ -127,6 +127,18 @@ def run_checks(browser_name: str = "chromium") -> None:
             expect(page.locator("#cards article")).to_have_count(total)
             passed.append("search, category/kind filters, clear and result counts")
 
+            page.goto(base + "/site/?q=C%2B%2B%20rust&match=any")
+            expect(page.locator("#match-mode")).to_have_value("any")
+            expect(page.locator('[data-compare-id="cpp-msvc"]')).to_be_visible()
+            expect(page.locator('[data-compare-id="rust"]')).to_be_visible()
+            assert "match=any" in page.url
+            page.locator("#match-mode").select_option("all")
+            expect(page.locator("#match-mode")).to_have_value("all")
+            assert "match=any" not in page.url
+            page.locator("#clear-filters").click()
+            expect(page.locator("#match-mode")).to_have_value("all")
+            passed.append("any-word search, technical tokens, URL state and reset")
+
             page.goto(base + "/site/?q=rust&category=programming-languages")
             expect(page.locator("#query")).to_have_value("rust")
             expect(page.locator("#category")).to_have_value("programming-languages")
