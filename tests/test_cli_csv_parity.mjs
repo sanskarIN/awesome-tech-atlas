@@ -75,6 +75,30 @@ test("CSV parity includes quotes, Unicode, and neutralized formula prefixes", ()
   assert.ok(csv.endsWith("\r\n"));
 });
 
+test("CSV formula protection agrees for Unicode whitespace and control prefixes", () => {
+  const prefixes = [
+    "", ...Array.from({ length: 33 }, (_, i) => String.fromCodePoint(i)),
+    "\u0085", "\u00a0", "\u1680",
+    ...Array.from({ length: 11 }, (_, i) => String.fromCodePoint(0x2000 + i)),
+    "\u2028", "\u2029", "\u202f", "\u205f", "\u3000", "\ufeff",
+    "\t\u0085\ufeff ",
+  ];
+  const dangerous = prefixes.flatMap((prefix) =>
+    ["=", "+", "-", "@"].map((marker) => prefix + marker + "example"));
+  const ordinary = ["plain", "value=example", "\u0085ordinary", "\ufeffordinary", "\u200b=example"];
+  const source = [...dangerous, ...ordinary].map((summary, i) => ({
+    ...base, id: "entry-" + i, name: "Entry " + String(i).padStart(3, "0"), summary,
+  }));
+  const browser = resourcesToCsv(searchResources(source, {}));
+  assert.equal(pythonCsv({}, source), browser);
+  for (const value of dangerous) {
+    assert.ok(browser.includes("\"'" + value + "\""), "not protected: " + JSON.stringify(value));
+  }
+  for (const value of ordinary) {
+    assert.ok(browser.includes("\"" + value + "\""), "unexpected mutation: " + JSON.stringify(value));
+  }
+});
+
 test("real catalog search and CSV order agree for technical queries and filters", () => {
   const source = JSON.parse(readFileSync(join(ROOT, "data/resources.json"), "utf8"));
   for (const filters of [
@@ -85,6 +109,9 @@ test("real catalog search and CSV order agree for technical queries and filters"
     { query: "C++ C#", matchMode: "any" },
     { query: "Rust Python", matchMode: "any" },
     { query: "rust python", matchMode: "all" },
+    { query: "RUST rust Python", matchMode: "any" },
+    { query: "Rust Python python", matchMode: "all" },
+    { query: "C++ C++ C#", matchMode: "any" },
     { query: "cpp-msvc" },
     { query: "machine learning" },
     { query: "java", category: "programming-languages" },
