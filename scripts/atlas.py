@@ -23,7 +23,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CATALOG = ROOT / "data" / "resources.json"
 SLUG = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 CSV_COLUMNS = ("id", "name", "category", "subcategory", "kind", "summary", "url", "verified_on")
-FORMULA_PREFIX = re.compile(r"^[\s\x00-\x1f]*[=+\-@]")
+# Explicit union of Unicode White_Space, ASCII C0 controls and BOM.
+# Python and JavaScript disagree on \s for NEL and BOM; keep exports aligned.
+FORMULA_PREFIX = re.compile(
+    r"^[\x00-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*[=+\-@]"
+)
 SEARCH_TOKEN = re.compile(r"(?<!\w)c(?:\+\+|#)|\w+")
 
 
@@ -78,7 +82,8 @@ def search_records(
     """Match all terms by default, or any term, with weighted field ranking."""
     if match_mode not in {"all", "any"}:
         raise ValueError("match_mode must be 'all' or 'any'")
-    tokens = normalize_text(query).split()
+    # Repeated normalized terms must not inflate a resource's relevance.
+    tokens = list(dict.fromkeys(normalize_text(query).split()))
     weights = (
         ("name", 8),
         ("subcategory", 5),

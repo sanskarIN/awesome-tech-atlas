@@ -46,6 +46,29 @@ test("any-word search keeps default matching, ranking, filtering and empty query
   assert.deepEqual(searchResources(records, { query: "Rust Python", matchMode: "invalid" }), []);
 });
 
+test("repeated normalized words do not distort ranking in either match mode", () => {
+  const source = [
+    { ...records[0], id: "alpha", name: "Rust", subcategory: "Tools", summary: "Python bindings" },
+    { ...records[0], id: "beta", name: "Python", subcategory: "Tools", summary: "Rust bindings" },
+    { ...records[0], id: "gamma", name: "Café C++", subcategory: "Tools", summary: "Rust and Python bindings" },
+    { ...records[0], id: "delta", name: "Rust only", subcategory: "Tools", summary: "Guide" },
+  ];
+  for (const matchMode of ["all", "any"]) {
+    for (const [unique, repeated] of [
+      ["python rust", "PYTHON python python rust"],
+      ["cafe rust", "Café CAFE cafe rust"],
+      ["c++ rust", "C++ c++ C++ rust"],
+      ["python missing", "python PYTHON missing missing"],
+      ["", "!!!"],
+    ]) {
+      assert.deepEqual(searchResources(source, { query: repeated, matchMode }),
+        searchResources(source, { query: unique, matchMode }));
+    }
+    assert.deepEqual(searchResources(source, { query: "rust rust python", matchMode })
+      .slice(0, 2).map((item) => item.id), ["beta", "alpha"]);
+  }
+});
+
 test("category and kind filters combine with search", () => {
   assert.deepEqual(
     searchResources(records, { category: "programming-languages", kind: "official-guide" })
