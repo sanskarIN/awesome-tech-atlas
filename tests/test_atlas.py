@@ -69,6 +69,28 @@ class AtlasExplorerTests(unittest.TestCase):
         self.assertEqual(atlas.search_records(entries, "python absent"), [])
         self.assertEqual(len(atlas.search_records(entries, "", limit=2)), 2)
 
+    def test_repeated_normalized_terms_do_not_change_ranking(self):
+        entries = [record("alpha", "Rust", "Python bindings"),
+                   record("beta", "Python", "Rust bindings"),
+                   record("gamma", "Café C++", "Rust and Python bindings"),
+                   record("delta", "Rust only")]
+        for mode in ("all", "any"):
+            for unique, repeated in (
+                ("python rust", "PYTHON python python rust"),
+                ("cafe rust", "Café CAFE cafe rust"),
+                ("c++ rust", "C++ c++ C++ rust"),
+                ("python missing", "python PYTHON missing missing"),
+                ("", "!!!"),
+            ):
+                with self.subTest(mode=mode, query=repeated):
+                    expected = atlas.search_records(entries, unique, match_mode=mode)
+                    self.assertEqual(atlas.search_records(entries, repeated, match_mode=mode), expected)
+                    self.assertEqual(atlas.search_records(entries, repeated, limit=1, match_mode=mode), expected[:1])
+            self.assertEqual(
+                [x["id"] for x in atlas.search_records(entries, "rust rust python", match_mode=mode)][:2],
+                ["beta", "alpha"],
+            )
+
     def test_any_word_search_and_cli_json_are_consistent(self):
         entries = [record("py", "Python"), record("rs", "Rust"),
                    record("no", "React interfaces")]

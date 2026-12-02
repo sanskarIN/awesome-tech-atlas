@@ -42,7 +42,8 @@ export function searchResources(records, filters = {}) {
   const category = String(filters.category ?? "");
   const kind = String(filters.kind ?? "");
   const matchMode = filters.matchMode === "any" ? "any" : "all";
-  const tokens = normalizeText(query).split(" ").filter(Boolean);
+  // Count each normalized term once, matching the Python CLI.
+  const tokens = [...new Set(normalizeText(query).split(" ").filter(Boolean))];
   const matches = [];
 
   for (const entry of records) {
@@ -96,9 +97,11 @@ const CSV_COLUMNS = [
 
 function csvCell(value) {
   let text = String(value ?? "");
-  // Neutralize formula-like data before it is opened by spreadsheet software,
-  // including leading whitespace before a formula marker.
-  if (/^[\s\u0000-\u001f]*[=+\-@]/u.test(text)) text = "'" + text;
+  // Explicit union of Unicode White_Space, ASCII C0 controls and BOM.
+  // Match the Python exporter, including NEL (U+0085) and BOM (U+FEFF).
+  if (/^[\u0000-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*[=+\-@]/u.test(text)) {
+    text = "'" + text;
+  }
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
