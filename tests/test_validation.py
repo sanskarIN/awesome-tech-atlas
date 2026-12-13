@@ -144,12 +144,13 @@ class ValidatorTests(unittest.TestCase):
             self.assertTrue(any("link escapes repository" in p for p in problems))
 
     def test_local_link_resolution(self):
-        root = Path("/tmp/atlas-test")
-        source = root / "categories" / "programming-languages.md"
-        result = validate.resolve_local_link(source, "../resources/python.md", root)
-        self.assertEqual(result, root / "resources" / "python.md")
-        self.assertIsNone(validate.resolve_local_link(source, "https://example.com", root))
-        self.assertIsNone(validate.resolve_local_link(source, "#overview", root))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            source = root / "categories" / "programming-languages.md"
+            result = validate.resolve_local_link(source, "../resources/python.md", root)
+            self.assertEqual(result, root / "resources" / "python.md")
+            self.assertIsNone(validate.resolve_local_link(source, "https://example.com", root))
+            self.assertIsNone(validate.resolve_local_link(source, "#overview", root))
 
 
     def test_index_totals_match_catalog_and_reject_drift(self):
