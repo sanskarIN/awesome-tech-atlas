@@ -69,7 +69,9 @@ export function searchResources(records, filters = {}) {
 export function parseFilters(search) {
   const params = new URLSearchParams(search);
   return {
-    query: (params.get("q") ?? "").slice(0, 120),
+    // A search input strips CR/LF on assignment. Preserve word boundaries
+    // before restoring an externally supplied permalink.
+    query: (params.get("q") ?? "").replace(/\r\n?|\n/g, " ").slice(0, 120),
     category: (params.get("category") ?? "").slice(0, 80),
     kind: (params.get("kind") ?? "").slice(0, 80),
     matchMode: params.get("match") === "any" ? "any" : "all",
