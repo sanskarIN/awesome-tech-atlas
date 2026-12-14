@@ -37,6 +37,11 @@ class NavigationCoverageTests(unittest.TestCase):
             sample("gamma", "Gamma", "compiler-development"),
             sample("delta", "Delta", "compiler-development"),
         ]
+        self.resource_dir = self.root / "resources"
+        for record in self.records:
+            (self.resource_dir / f"{record['id']}.md").write_text(
+                f"# {record['name']}\n", encoding="utf-8",
+            )
         self.catalog = self.root / "data/resources.json"
         self.catalog.write_text(json.dumps(self.records), encoding="utf-8")
         (self.root / "guides/learn.md").write_text(
@@ -86,6 +91,34 @@ class NavigationCoverageTests(unittest.TestCase):
             {"source": "guides/learn.md", "profile": "resources/untracked.md"}
         ])
         self.assertIn("not a resource quality", report["scope"])
+
+    def test_unavailable_known_profiles_are_not_counted_as_link_coverage(self):
+        (self.resource_dir / "alpha.md").unlink()
+        (self.resource_dir / "beta.md").unlink()
+        (self.resource_dir / "beta.md").mkdir()
+        report = self.report()
+        self.assertEqual(report["linked_in_either"], 1)
+        self.assertEqual(report["unlinked_total"], 3)
+        self.assertEqual(report["broken_profile_links"], [
+            {"source": "comparisons/choose.md", "profile": "resources/alpha.md"},
+            {"source": "guides/learn.md", "profile": "resources/alpha.md"},
+            {"source": "guides/learn.md", "profile": "resources/beta.md"},
+        ])
+        self.assertEqual(report["untracked_profile_links"], [
+            {"source": "guides/learn.md", "profile": "resources/untracked.md"},
+        ])
+
+    def test_cli_reports_broken_profile_links(self):
+        (self.resource_dir / "beta.md").unlink()
+        output = StringIO()
+        with contextlib.redirect_stdout(output):
+            status = atlas.main([
+                "--catalog", str(self.catalog), "navigation-audit",
+                "--root", str(self.root),
+            ])
+        self.assertEqual(status, 0)
+        self.assertIn("Broken catalog profile link(s): 1", output.getvalue())
+        self.assertIn("guides/learn.md -> resources/beta.md", output.getvalue())
 
     def test_category_filter_narrows_resources_not_scanned_documents(self):
         report = self.report("compiler-development")

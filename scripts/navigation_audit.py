@@ -78,7 +78,8 @@ def navigation_report(
     """Build a deterministic per-resource editorial navigation report.
 
     Resource IDs link to the known catalog; untracked links are reported
-    separately. Multiple mentions of one resource in a single document
+    separately, as are catalogued targets without a profile file.
+    Multiple mentions of one resource in a single document
     count only once. A category filter narrows resources, not scanned docs.
     """
     root = root.resolve()
@@ -96,15 +97,20 @@ def navigation_report(
         ident: {"guides": set(), "comparisons": set()} for ident in ids
     }
     untracked: set[tuple[str, str]] = set()
+    broken: set[tuple[str, str]] = set()
+    available = {ident for ident in ids if (root / "resources" / f"{ident}.md").is_file()}
 
     for section, paths in documents.items():
         for path in paths:
             source = path.relative_to(root).as_posix()
             for ident in _document_links(path, root):
-                if ident in ids:
-                    mentions[ident][section].add(source)
+                profile = f"resources/{ident}.md"
+                if ident not in ids:
+                    untracked.add((source, profile))
+                elif ident not in available:
+                    broken.add((source, profile))
                 else:
-                    untracked.add((source, f"resources/{ident}.md"))
+                    mentions[ident][section].add(source)
 
     filtered = [
         record for record in records
@@ -158,6 +164,10 @@ def navigation_report(
             for key in sorted(by_category)
         ],
         "resources": resources,
+        "broken_profile_links": [
+            {"source": source, "profile": profile}
+            for source, profile in sorted(broken)
+        ],
         "untracked_profile_links": [
             {"source": source, "profile": profile}
             for source, profile in sorted(untracked)

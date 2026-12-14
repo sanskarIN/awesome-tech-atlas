@@ -484,6 +484,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  Untracked profile link(s): {len(untracked)}")
                 for link in untracked:
                     print(f"  - {link['source']} -> {link['profile']}")
+            broken = report["broken_profile_links"]
+            if broken:
+                print(f"  Broken catalog profile link(s): {len(broken)}")
+                for link in broken:
+                    print(f"  - {link['source']} -> {link['profile']}")
             print("Editorial link coverage is not a quality or verification score.")
         return 0
 
