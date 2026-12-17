@@ -152,7 +152,12 @@ def run_checks(browser_name: str = "chromium") -> None:
             page.locator("#query").fill("C")
             expect(page.locator('[data-compare-id="c-msvc"]')).to_be_visible()
             page.locator("#query").fill("C++")
-            assert "q=C%2B%2B" in page.url, page.url
+            # URL updates and DOM changes can arrive after Playwright fill returns.
+            # Wait for the real encoded URL and matching results, not a fixed sleep.
+            expect(page).to_have_url(base + "/site/?q=C%2B%2B")
+            expect(page.locator("#query")).to_have_value("C++")
+            expect(page.locator('[data-compare-id="cpp-msvc"]')).to_be_visible()
+            expect(page.locator('[data-compare-id="python"]')).to_have_count(0)
             passed.append("C-family token search and escaped URL sharing")
 
             page.goto(base + "/site/")
