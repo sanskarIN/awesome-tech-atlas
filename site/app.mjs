@@ -415,6 +415,8 @@ async function initialize() {
     });
     window.addEventListener("popstate", restoreFromUrl);
     document.addEventListener("keydown", (event) => {
+      // Do not redirect shortcuts while a reader owns focus or the user is composing text.
+      if (readerDialog.open || event.defaultPrevented || event.isComposing) return;
       const target = event.target;
       const editing = target instanceof HTMLElement &&
         (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));

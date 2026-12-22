@@ -81,6 +81,10 @@ def run_checks(browser_name: str = "chromium") -> None:
             page.keyboard.press("Enter")
             expect(page.locator("#offline-profile-dialog")).to_be_visible()
             expect(page.locator("#profile-reader-status")).to_have_text("Profile ready.")
+            assert page.locator("#offline-profile-close").evaluate(
+                'node => node.dispatchEvent(new KeyboardEvent("keydown", '
+                '{key: "/", bubbles: true, cancelable: true}))'
+            ), "The global search shortcut must not consume a modal key"
             expect(page.locator("#offline-profile-markdown")).to_contain_text(
                 "https://developer.android.com/"
             )
@@ -187,6 +191,8 @@ def run_checks(browser_name: str = "chromium") -> None:
             assert page.locator(".skip-link").evaluate(
                 "el => getComputedStyle(el).outlineStyle !== 'none'"
             ), "skip link should have visible focus"
+            page.keyboard.press("Enter")
+            expect(page.locator("#explore")).to_be_focused()
             page.keyboard.press("/")
             assert page.evaluate("document.activeElement?.id") == "query"
             page.keyboard.type("rust")
